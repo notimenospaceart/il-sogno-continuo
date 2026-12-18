@@ -135,7 +135,7 @@ html.lite #stage[data-anim=off] .plane *,html.lite body.z3d .plane *,html.lite #
 #zpad .row button:hover,#zpad .row button:focus-visible{border-color:#ff86c8;outline:none}
 @media (max-width:899px){ .z3d #zpad{left:8px;bottom:178px;flex-direction:row;align-items:flex-end;gap:6px} #zpad .ring{width:88px;height:88px} #zpad .knob{width:30px;height:30px;margin:-15px 0 0 -15px}
   #zpad em{font-size:9px} #zpad .row{display:grid;grid-template-columns:repeat(4,auto);max-width:none;gap:3px} #zpad .row button{min-height:40px;min-width:40px;font-size:11px;padding:2px 5px} }
-.plane.band{transition:opacity .45s}.plane.band.ghost{opacity:.2}.plane.band.ghost [data-k]{pointer-events:none}
+.plane.band{transition:opacity .45s}.plane.band.ghost{opacity:.2}body:not(.z3d) .plane.band,body:not(.z3d) .plane.band.ghost{opacity:1}body:not(.z3d) .zpo>*{opacity:1}.plane.band.ghost [data-k]{pointer-events:none}
 @media (max-width:899px){ .z3d #mini{display:none} }
 .z3d #zel{display:flex;flex-direction:column;gap:4px;position:fixed;right:12px;top:50%;transform:translateY(-50%);z-index:6}
 #zel button{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 10px;background:rgba(16,17,26,.78);color:#e8e6df;border:1px solid #3a3c4c;font:400 12px var(--mono);text-align:left;cursor:pointer}
@@ -3395,6 +3395,7 @@ const VBX = v => `${v.x - PM*v.w} ${v.y - PM*v.h} ${v.w*(1+2*PM)} ${v.h*(1+2*PM)
 function pause2(on){ if (paused2 === on || reduce) return; paused2 = on; planes.concat([far, near]).forEach(p => animOn(p, !on)); }
 function commit2D(){
   clearTimeout(cmT); vbC = {...vb};
+  if (!zOn) planes.forEach(p => p.classList.remove("ghost"));
   const V = VBX(vb); planes.forEach(p => p.setAttribute("viewBox", V));
   far.setAttribute("viewBox", VBX(farVB(vb))); near.setAttribute("viewBox", VBX(nearVB(vb)));
   stage.style.transform = ""; far.style.transform = ""; near.style.transform = "";
@@ -4071,7 +4072,7 @@ function zelBuild(){
     b.dataset.b === "tutto" ? zOverview() : zGoBand(b.dataset.b); };
   document.body.appendChild(d);
 }
-function zelMark(){ const f = zNear(); if (!f) return; const near = vb.w < 4600, key = f.nm + near; if (zelMark.k === key) return; zelMark.k = key;
+function zelMark(){ if (!zOn) return; const f = zNear(); if (!f) return; const near = vb.w < 4600, key = f.nm + near; if (zelMark.k === key) return; zelMark.k = key;
   document.querySelectorAll("#zel button").forEach(b => b.classList.toggle("on", b.dataset.b === f.nm));
   // quando sei vicino a un'isola, quelle sopra diventano trasparenti: si vede attraverso
   BANDS.forEach(b => b.el.classList.toggle("ghost", near && b.z > f.z));
