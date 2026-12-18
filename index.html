@@ -63,23 +63,23 @@ html.lite #stage[data-anim=off] .plane *,html.lite body.z3d .plane *,html.lite #
 
 .z3d .flatbg{display:none}
 #frame{transition:background .9s}
-.z3d #frame{background:#ebe9e3}
+.z3d #frame{background:#cbc8c0}
 .z3d .isl-glow{display:none}
 .zhab{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;transition:opacity .4s}.zhab canvas{display:block;width:100%;height:100%}
-#magma{position:absolute;inset:0;overflow:hidden;pointer-events:none;display:none;background:radial-gradient(ellipse at 50% 44%,#fdfcf8 0%,#efede7 52%,#dedbd2 100%)}
+#magma{position:absolute;inset:0;overflow:hidden;pointer-events:none;display:none;background:radial-gradient(ellipse at 50% 44%,#d9d6ce 0%,#cdcac2 55%,#bebab1 100%)}
 .z3d #magma{display:block}
 #magma i{position:absolute;border-radius:50%;animation:mg 60s ease-in-out infinite alternate}
-#magma .m1{left:-12%;top:-18%;width:72vmax;height:62vmax;background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,255,255,0));animation-duration:47s}
-#magma .m2{right:-22%;top:6%;width:80vmax;height:58vmax;background:radial-gradient(closest-side,rgba(226,219,238,.8),rgba(226,219,238,0));animation-duration:63s;animation-delay:-20s}
+#magma .m1{left:-12%;top:-18%;width:72vmax;height:62vmax;background:radial-gradient(closest-side,rgba(226,223,215,.55),rgba(226,223,215,0));animation-duration:47s}
+#magma .m2{right:-22%;top:6%;width:80vmax;height:58vmax;background:radial-gradient(closest-side,rgba(200,194,210,.45),rgba(200,194,210,0));animation-duration:63s;animation-delay:-20s}
 #magma .m3,#magma .m4{animation:none!important}
-#magma .m3{left:16%;bottom:-32%;width:92vmax;height:70vmax;background:radial-gradient(closest-side,rgba(240,231,214,.85),rgba(240,231,214,0));animation-duration:71s;animation-delay:-35s}
-#magma .m4{left:-26%;bottom:-4%;width:62vmax;height:60vmax;background:radial-gradient(closest-side,rgba(214,224,232,.75),rgba(214,224,232,0));animation-duration:55s;animation-delay:-10s}
+#magma .m3{left:16%;bottom:-32%;width:92vmax;height:70vmax;background:radial-gradient(closest-side,rgba(214,204,186,.5),rgba(214,204,186,0));animation-duration:71s;animation-delay:-35s}
+#magma .m4{left:-26%;bottom:-4%;width:62vmax;height:60vmax;background:radial-gradient(closest-side,rgba(190,198,204,.45),rgba(190,198,204,0));animation-duration:55s;animation-delay:-10s}
 #magma .m5{left:34%;top:18%;width:42vmax;height:30vmax;background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,255,255,0));animation-duration:39s;animation-delay:-5s}
 #magma .m6{right:6%;bottom:8%;width:36vmax;height:26vmax;background:radial-gradient(closest-side,rgba(236,226,232,.7),rgba(236,226,232,0));animation-duration:51s;animation-delay:-28s}
 @keyframes mg{0%{transform:translate(0,0) scale(1) rotate(0deg)}50%{transform:translate(6vw,-4vh) scale(1.14) rotate(9deg)}100%{transform:translate(-5vw,5vh) scale(.9) rotate(-7deg)}}
-#magma svg{position:absolute;left:-20%;top:-20%;width:140%;height:140%;opacity:.55}
+#magma svg{position:absolute;left:-20%;top:-20%;width:140%;height:140%;opacity:.22}
 @keyframes mgr{to{transform:rotate(360deg)}}
-#magma .mw span{position:absolute;font:italic 300 clamp(15px,2vw,28px)/1 var(--serif);color:rgba(104,94,88,.2);white-space:nowrap;animation:mgw 70s ease-in-out infinite alternate}
+#magma .mw span{position:absolute;font:italic 300 clamp(15px,2vw,28px)/1 var(--serif);color:rgba(28,24,22,.58);white-space:nowrap;animation:mgw 70s ease-in-out infinite alternate}
 @keyframes mgw{from{transform:translate(-3vw,2vh)}to{transform:translate(4vw,-3vh)}}
 @media (pointer:coarse),(max-width:899px){#magma *{animation:none!important}#magma svg{display:none}}
 #z3{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none;display:none;opacity:0;transition:opacity .6s}
