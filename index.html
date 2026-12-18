@@ -44,6 +44,12 @@ button:focus-visible{outline:3px solid var(--omino);outline-offset:2px}
 #far,#near{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .5s}
 #frame{touch-action:none;user-select:none;-webkit-user-select:none}
 .plane{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;transition:opacity .6s}
+body:not(.z3d) .plane,body:not(.z3d) #far,body:not(.z3d) #near{left:-30%;top:-30%;width:160%;height:160%}
+body:not(.z3d) #stage{will-change:transform}
+html:not(.lite) body:not(.z3d) #far,html:not(.lite) body:not(.z3d) #near{will-change:transform}
+#zlc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}.z3ok #zlc{display:block}
+/* sul telefono: i moti girano solo quando sei vicino in piano; da lontano e negli strati la mappa sta ferma (niente livelli in più, niente crash) */
+html.lite #stage[data-anim=off] .plane *,html.lite body.z3d .plane *,html.lite #z3 *{animation:none!important}html.lite .na{animation:none!important}
 .plane [data-k]{pointer-events:auto}
 .zframe,.zlab{display:none}
 .isl-glow{fill:none;stroke-linejoin:round}
@@ -65,12 +71,13 @@ button:focus-visible{outline:3px solid var(--omino);outline-offset:2px}
 #magma i{position:absolute;border-radius:50%;animation:mg 60s ease-in-out infinite alternate}
 #magma .m1{left:-12%;top:-18%;width:72vmax;height:62vmax;background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,255,255,0));animation-duration:47s}
 #magma .m2{right:-22%;top:6%;width:80vmax;height:58vmax;background:radial-gradient(closest-side,rgba(226,219,238,.8),rgba(226,219,238,0));animation-duration:63s;animation-delay:-20s}
+#magma .m3,#magma .m4{animation:none!important}
 #magma .m3{left:16%;bottom:-32%;width:92vmax;height:70vmax;background:radial-gradient(closest-side,rgba(240,231,214,.85),rgba(240,231,214,0));animation-duration:71s;animation-delay:-35s}
 #magma .m4{left:-26%;bottom:-4%;width:62vmax;height:60vmax;background:radial-gradient(closest-side,rgba(214,224,232,.75),rgba(214,224,232,0));animation-duration:55s;animation-delay:-10s}
 #magma .m5{left:34%;top:18%;width:42vmax;height:30vmax;background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,255,255,0));animation-duration:39s;animation-delay:-5s}
 #magma .m6{right:6%;bottom:8%;width:36vmax;height:26vmax;background:radial-gradient(closest-side,rgba(236,226,232,.7),rgba(236,226,232,0));animation-duration:51s;animation-delay:-28s}
 @keyframes mg{0%{transform:translate(0,0) scale(1) rotate(0deg)}50%{transform:translate(6vw,-4vh) scale(1.14) rotate(9deg)}100%{transform:translate(-5vw,5vh) scale(.9) rotate(-7deg)}}
-#magma svg{position:absolute;left:-20%;top:-20%;width:140%;height:140%;opacity:.55;animation:mgr 260s linear infinite}
+#magma svg{position:absolute;left:-20%;top:-20%;width:140%;height:140%;opacity:.55}
 @keyframes mgr{to{transform:rotate(360deg)}}
 #magma .mw span{position:absolute;font:italic 300 clamp(15px,2vw,28px)/1 var(--serif);color:rgba(104,94,88,.2);white-space:nowrap;animation:mgw 70s ease-in-out infinite alternate}
 @keyframes mgw{from{transform:translate(-3vw,2vh)}to{transform:translate(4vw,-3vh)}}
@@ -3307,6 +3314,8 @@ const LN = {spazio:"spazio: i luoghi che lo stesso sogno attraversa",mente:"ment
   scarto:"scarto: quello che hai buttato ed è tornato",contagio:"contagio: i motivi del sogno profondo che salgono dappertutto",segni:"segni: le tue icone, cioè i concetti che tornano nei testi"};
 const NS = "http://www.w3.org/2000/svg";
 const svg = $("map"), frame = $("frame"), stage = $("stage"), ped = $("ped"), far = $("far"), near = $("near");
+const LITE = matchMedia("(pointer:coarse)").matches || innerWidth < 900;
+if (LITE) document.documentElement.classList.add("lite");
 const planes = [...document.querySelectorAll(".plane")];
 const L0 = $("L0"), L1 = $("L1"), LT = $("LT");
 const TORRE = D.TORRE, SPOSA = D.SPOSA, HOLE = D.HOLE, VORT = D.VORT, RIEM = D.RIEM;
@@ -3371,16 +3380,54 @@ function bound(){
 function apply(){
   bound();
   if (zOn) zApply();
-  else {
-    const V = `${vb.x} ${vb.y} ${vb.w} ${vb.h}`, cx = vb.x + vb.w/2, cy = vb.y + vb.h/2;
-    planes.forEach(p => p.setAttribute("viewBox", V));
-    far.setAttribute("viewBox", `${800 + (cx-800)*0.35 - vb.w/2} ${vb.y} ${vb.w} ${vb.h}`);
-    near.setAttribute("viewBox", `${800 + (cx-800)*1.3 - vb.w/2} ${1500 + (cy-1500)*1.3 - vb.h/2} ${vb.w} ${vb.h}`);
-  }
+  else if (!vbC) commit2D();
+  else place2D();
   motion();
+  miniVp();
+}
+/* in piano: mentre ti muovi sposto e scalo l'immagine già disegnata (costa quasi niente); quando ti fermi la ridisegno
+   nitida. I piani sono più grandi dello schermo (un margine del 30% per lato) così trascinando non si vedono buchi. */
+const PM = .3;
+let vbC = null, cmT = 0, paused2 = false;
+const farVB = v => { const cx = v.x + v.w/2; return {x: LITE ? v.x : 800 + (cx-800)*0.35 - v.w/2, y: v.y, w: v.w, h: v.h}; };
+const nearVB = v => { const cx = v.x + v.w/2, cy = v.y + v.h/2; return LITE ? {...v} : {x: 800 + (cx-800)*1.3 - v.w/2, y: 1500 + (cy-1500)*1.3 - v.h/2, w: v.w, h: v.h}; };
+const VBX = v => `${v.x - PM*v.w} ${v.y - PM*v.h} ${v.w*(1+2*PM)} ${v.h*(1+2*PM)}`;
+function pause2(on){ if (paused2 === on || reduce) return; paused2 = on; planes.concat([far, near]).forEach(p => animOn(p, !on)); }
+function commit2D(){
+  clearTimeout(cmT); vbC = {...vb};
+  const V = VBX(vb); planes.forEach(p => p.setAttribute("viewBox", V));
+  far.setAttribute("viewBox", VBX(farVB(vb))); near.setAttribute("viewBox", VBX(nearVB(vb)));
+  stage.style.transform = ""; far.style.transform = ""; near.style.transform = "";
   const z = vb.w > 3200 ? "far" : vb.w > 1800 ? "mid" : "near";
   if (z !== zl){ zl = z; stage.dataset.z = z; }
-  miniVp();
+  const an = !LITE || vb.w < 1000; if (stage.dataset.anim !== (an ? "on" : "off")) stage.dataset.anim = an ? "on" : "off";
+  pause2(!an);   // sul telefono i mondi si muovono solo quando sei molto vicino; altrimenti la mappa sta ferma e leggera
+  if (LITE){ planes.concat([far, near]).forEach(p => p.pauseAnimations && p.pauseAnimations()); if (an) requestAnimationFrame(animCull); }
+}
+// sul telefono si muove solo quello che hai davanti: i moti fuori dallo schermo vengono spenti
+let ANIM = null;
+function animCull(){
+  if (!LITE || zOn) return;
+  if (!ANIM){ const seen = new Set(), L = [];
+    document.getAnimations().forEach(a => { const el = a.effect && a.effect.target; if (!el || seen.has(el) || !el.ownerSVGElement || !el.closest(".plane,#far,#near")) return; seen.add(el);
+      let bb; try { bb = el.getBBox(); } catch(_){ return; } const svg = el.ownerSVGElement; let m = svg.createSVGMatrix();
+      for (let n = el; n && n !== svg; n = n.parentNode){ const t = n.transform && n.transform.baseVal && n.transform.baseVal.consolidate(); if (t) m = t.matrix.multiply(m); }
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      [[bb.x, bb.y], [bb.x+bb.width, bb.y], [bb.x, bb.y+bb.height], [bb.x+bb.width, bb.y+bb.height]].forEach(([px, py]) => { const X = m.a*px + m.c*py + m.e, Y = m.b*px + m.d*py + m.f; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); });
+      L.push([el, x0 - 60, y0 - 60, x1 + 60, y1 + 60]); });
+    if (!L.length) return; ANIM = L; }
+  const X0_ = vb.x - PM*vb.w, X1_ = vb.x + (1+PM)*vb.w, Y0_ = vb.y - PM*vb.h, Y1_ = vb.y + (1+PM)*vb.h;
+  ANIM.forEach(([el, a, b, c, d]) => { const off = c < X0_ || a > X1_ || d < Y0_ || b > Y1_; if (el.classList.contains("na") !== off) el.classList.toggle("na", off); });
+}
+function place2D(){
+  const W = frame.clientWidth, s = vbC.w/vb.w, k = W/vb.w, tx = (vbC.x - vb.x)*k, ty = (vbC.y - vb.y)*k;
+  if (Math.abs(tx) > W*PM*.8 || Math.abs(ty) > frame.clientHeight*PM*.8 || s > 1.7 || s < .6) return commit2D();
+  pause2(true);
+  stage.style.transform = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${s.toFixed(5)})`;
+  if (!LITE){ const kc = W/vbC.w;
+    for (const [el, f] of [[far, farVB], [near, nearVB]]){ const a = f(vbC), b = f(vb);
+      el.style.transform = `translate(${(((a.x - b.x) - (vbC.x - vb.x))*kc).toFixed(2)}px,${(((a.y - b.y) - (vbC.y - vb.y))*kc).toFixed(2)}px)`; } }
+  clearTimeout(cmT); cmT = setTimeout(commit2D, 150);
 }
 /* il movimento: in piano i mondi si muovono sempre; negli strati (Z) tutto si ferma mentre la camera si sposta,
    poi riprende solo l'isola che hai davanti, così la scena resta leggera */
@@ -3392,7 +3439,7 @@ function motion(){
   if (reduce || !zOn) return;
   if (!mvOn){ mvOn = true; BANDS.forEach(b => animOn(b.el, false)); animOn($("z3"), false); }
   clearTimeout(mvT);
-  mvT = setTimeout(() => { mvOn = false; if (!zOn) return; const f = zNear(); BANDS.forEach(b => animOn(b.el, b === f)); animOn($("z3"), true); }, 320);
+  mvT = setTimeout(() => { mvOn = false; if (!zOn) return; const f = zNear(); BANDS.forEach(b => animOn(b.el, !LITE && b === f)); animOn($("z3"), !LITE); }, 320);
 }
 function setView(cx,cy,w){ w = clampW(w); const h = w*ar(); vb = {x:cx-w/2, y:cy-h/2, w, h}; apply(); }
 function camTo(cx,cy,w,dur){
@@ -3908,7 +3955,7 @@ function deepField(id, wpx, hpx, fade, dens = 1){
     g.fillStyle = `rgba(${col},${.35 + r()*.6})`; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); }
   const u = c.toDataURL("image/png"); far.querySelector("#"+id).setAttribute("href", u);
 }
-setTimeout(() => { deepField("dfimg", 3200, 420, true); deepField("dfimg2", 3200, 240, false); deepField("dfimg3", 3200, 1400, false, .45); }, 60);
+setTimeout(() => { const q = LITE ? .5 : 1; deepField("dfimg", 3200*q, 420*q, true, q); deepField("dfimg2", 3200*q, 240*q, false, q); deepField("dfimg3", 3200*q, 1400*q, false, .45*q); }, 60);
 
 /* ---------- la quarta dimensione: il tempo che taglia tutti gli spazi ---------- */
 const WR = {"05":[2017,2026],"34":[2017,2025],"33":[2024,2025],"03":[2017,2020],"qtr":[2026,2027],"canz":[2016,2027],"f_mappa":[2026,2027]};
@@ -3947,7 +3994,7 @@ function timeMenu(){
 }
 /* ---------- Z: gli strati nello spazio. Una camera vera: in movimento cambia solo una trasformazione, niente ridisegno ---------- */
 let preZ = null; var DYF = 0.95;
-const S = 0.5, ZW = 8.5, X0 = BOX.x, Y0 = BOX.y;
+const S = LITE ? 0.25 : 0.5, ZW = 8.5, X0 = BOX.x, Y0 = BOX.y;
 let zOn = false, zu = 0, zuA = 0;
 const BANDS = [...document.querySelectorAll(".plane.band")].map(p => { const bb = p.dataset.bb.split(" ").map(Number);
   return {el:p, nm:p.dataset.p, c:+p.dataset.c, y0:+p.dataset.y0, y1:+p.dataset.y1, z:+p.dataset.d, bb}; });
@@ -4006,6 +4053,7 @@ function zApply(){
   zelMark(); zFace();
   if (!stage.classList.contains("zmv")) stage.classList.add("zmv");
   clearTimeout(zmT); zmT = setTimeout(() => stage.classList.remove("zmv"), 260);   // fermo: ridisegna nitido una volta sola
+  zDraw();
 }
 function zNear(){ const cy = vb.y + vb.h/2; let best = BS[0], d = 1e9; BS.forEach(b => { const e = Math.abs(b.c - cy); if (e < d){ d = e; best = b; } }); return best; }
 // l'ascensore tra le isole
@@ -4079,19 +4127,20 @@ function habBake(){
   next();
 }
 function zEnter(){
+  clearTimeout(cmT); stage.style.transform = ""; far.style.transform = ""; near.style.transform = ""; pause2(false); vbC = null;
   preZ = {...vb}; closeP(); orb = {rx:58, rz:-24}; zu = 0; zOn = true;
   BANDS.forEach(b => { const [x0,y0,x1,y1] = b.bb; b.el.setAttribute("viewBox", `${x0} ${y0} ${x1-x0} ${y1-y0}`);
     Object.assign(b.el.style, {left:((x0-X0)*S)+"px", top:((y0-Y0)*S)+"px", right:"auto", bottom:"auto", width:((x1-x0)*S)+"px", height:((y1-y0)*S)+"px"}); });
   document.body.classList.add("z3d"); zBuild(); zelBuild(); zpadBuild(); zLayout(); apply();
-  zuTo(1, 1100, () => { document.body.classList.add("z3ok"); setTimeout(habBake, 60);
+  zuTo(1, 1100, () => { document.body.classList.add("z3ok"); zDraw(); setTimeout(habBake, 60);
     ztoast("«Il resto è navigabile come un Caronte nell’aldilà dei pensieri più assurdi potrebbe fare. Lo spazio diventa tempo e viceversa. La dimensione altra è questo.» · dal diario · Caronte ti porta giù per i passaggi"); });
   const [fx, fy, fw] = zFit(); camTo(fx, fy, fw, 1100);
 }
 function zExit(){
-  document.body.classList.remove("z3ok");
+  document.body.classList.remove("z3ok"); zDraw();
   zuTo(0, 900, () => { zOn = false; document.body.classList.remove("z3d"); BANDS.forEach(b => b.el.removeAttribute("style"));
     stage.style.transform = ""; stage.classList.remove("zmv"); frame.style.perspective = ""; clearTimeout(mvT); mvOn = false;
-    BANDS.forEach(b => { animOn(b.el, true); b.el.classList.remove("ghost"); }); zelMark.k = null; apply(); });
+    BANDS.forEach(b => { animOn(b.el, true); b.el.classList.remove("ghost"); }); zelMark.k = null; vbC = null; apply(); });
   if (preZ) camTo(preZ.x+preZ.w/2, preZ.y+preZ.h/2, preZ.w, 900);
 }
 $("zb").onclick = () => { const on = !zOn; on ? zEnter() : zExit(); $("zb").setAttribute("aria-pressed", on); };
@@ -4125,11 +4174,33 @@ function zpadBuild(){
 let ZL = null, ZK = [];
 const P3 = (x, y, b) => [(x - X0)*S, (y - Y0 - (b.c - 1900)*DYF)*S, b.z*ZW*S];
 const BN = nm => BANDS.find(b => b.nm === nm);
-function seg(A, B, cls, style){
-  const dx = B[0]-A[0], dy = B[1]-A[1], dz = B[2]-A[2], hh = Math.hypot(dx, dy), L = Math.hypot(hh, dz), th = Math.atan2(dy, dx), ph = -Math.atan2(dz, hh);
-  return `<div class="${cls}" style="${style || ""};width:${L.toFixed(1)}px;--L:${L.toFixed(1)}px;transform:translate3d(${A[0].toFixed(1)}px,${A[1].toFixed(1)}px,${A[2].toFixed(1)}px) rotateZ(${th.toFixed(4)}rad) rotateY(${ph.toFixed(4)}rad)"></div>`;
+// ogni filo è una polilinea in 3D: la disegno su una tela sola (#zlc) proiettandola con la stessa camera della pila
+const ZPL = [], ZRG = [];
+const ZST = {zl:["rgba(96,86,110,.5)",1.1], zr:["#8d7f5f",2.2], rung:["#a8976f",1.4], zv:["#5e5b68",1.6,[3,8]], zn:["#c99550",2.4], zt:["#2a97ab",1.8,[8,6]],
+  zh:["#ff4fa8",2.4], zs:["#3aa4ba",1.8,[10,6]], zp:["#6f9416",2.2,[4,5]], zq:["rgba(184,146,90,.85)",1.8], zc:["rgba(84,82,92,.75)",1.6,[2,5]], zw:["rgba(30,140,170,.85)",2]};
+const ZHOT = {scala:"zr", vuoto:"zv", vene:"zn", tempo:"zt", ritorno:"zh", sposa:"zs", pozzo:"zp", radici:"zq", camini:"zc", cascata:"zw"};
+let zHot = null;
+function zStyleOf(cls){ const c = cls.split(" "); return c.includes("rung") ? "rung" : (c.find(q => ZST[q] && q !== "zk") || "zl"); }
+function seg(A, B, cls){ ZPL.push([zStyleOf(cls), [A, B]]); return ""; }
+function poly(P, cls){ if (P.length > 1) ZPL.push([zStyleOf(cls), P]); return ""; }
+let zDrawQ = 0;
+function zDraw(){ if (zDrawQ) return; zDrawQ = requestAnimationFrame(zDrawNow); }
+function zDrawNow(){
+  zDrawQ = 0; const c = $("zlc"); if (!c) return; const W = frame.clientWidth, H = frame.clientHeight, dpr = Math.min(LITE ? 1.5 : 1.75, devicePixelRatio || 1);
+  if (c.width !== Math.round(W*dpr) || c.height !== Math.round(H*dpr)){ c.width = Math.round(W*dpr); c.height = Math.round(H*dpr); }
+  const x = c.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
+  if (!zOn || !document.body.classList.contains("z3ok")) return;
+  const M = new DOMMatrix(stage.style.transform || "none"); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const pr = p => [M.m11*p[0] + M.m21*p[1] + M.m31*p[2] + M.m41, M.m12*p[0] + M.m22*p[1] + M.m32*p[2] + M.m42];
+  const by = {}; ZPL.forEach(([st, P]) => (by[st] = by[st] || []).push(P));
+  x.lineCap = "round"; x.lineJoin = "round";
+  for (const st in by){ const [col, w, dash] = ZST[st] || ZST.zl, hot = zHot && st === zHot;
+    x.strokeStyle = col; x.lineWidth = hot ? w*1.9 : w; x.setLineDash(dash || []); x.globalAlpha = zHot && !hot && st !== "zl" ? .55 : 1;
+    x.beginPath(); by[st].forEach(P => { let q = pr(P[0]); x.moveTo(q[0], q[1]); for (let i = 1; i < P.length; i++){ q = pr(P[i]); x.lineTo(q[0], q[1]); } }); x.stroke(); }
+  x.setLineDash([]); x.globalAlpha = 1;
+  ZRG.forEach(([p, r]) => { x.beginPath(); for (let i = 0; i <= 24; i++){ const a = i/24*Math.PI*2, q = pr([p[0] + Math.cos(a)*r, p[1] + Math.sin(a)*r, p[2]]); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }
+    x.fillStyle = "rgba(0,0,0,.28)"; x.fill(); x.strokeStyle = "#6f9416"; x.lineWidth = 2; x.stroke(); });
 }
-function poly(P, cls, style, dotEvery){ let h = ""; for (let i = 1; i < P.length; i++) h += seg(P[i-1], P[i], cls + (dotEvery && i % dotEvery === 0 ? " dot" : ""), style); return h; }
 function arc(A, B, lift, n){ // arco morbido: si gonfia verso l'esterno della pila e verso chi guarda
   const M = [(A[0]+B[0])/2, (A[1]+B[1])/2, (A[2]+B[2])/2], cx = (800 - X0)*S, out = Math.sign(M[0] - cx) || 1;
   const C = [M[0] + out*lift, M[1] + lift*0.3, M[2] + lift*0.5], P = [];
@@ -4200,16 +4271,17 @@ function zBuild(){
   const PZ = [[CN.buco ? CN.buco.x : 128, CN.buco ? CN.buco.y : 286, T], [HOLE.x, HOLE.y, Tm], [D.BUCO.x, D.BUCO.y, Fi], [VORT.x, VORT.y, Vo]].map(([x, y, b]) => P3(x, y, b));
   let poz = "", pp = []; for (let j = 0; j < PZ.length - 1; j++) for (let i = 0; i < 6; i++){ const t = i/6; pp.push(PZ[j].map((v, q) => v + (PZ[j+1][q] - v)*t)); } pp.push(PZ[PZ.length-1]);
   poz += poly(pp, "zk zp", "", 2);
-  pp.forEach((p, i) => { if (i % 2) return; const r = (70 - i*1.6)*S*2; poz += `<i class="zring" style="--x:${p[0].toFixed(1)}px;--y:${p[1].toFixed(1)}px;--z:${p[2].toFixed(1)}px;width:${r.toFixed(1)}px;height:${r.toFixed(1)}px"></i>`; });
+  pp.forEach((p, i) => { if (i % 2) return; ZRG.push([p, (70 - i*1.6)*S]); });
   K.push({id:"pozzo", t:"il pozzo", from:"testa", to:"vortice", a:[CN.buco ? CN.buco.x : 128, CN.buco ? CN.buco.y : 286, "testa"], b:[VORT.x, VORT.y, "vortice"], h:poz, at:pp[9] || PZ[1], d:"Il buco non è un segno solo: dalla testa scende nel tempo del diario, si riapre sul fiume e finisce nel vortice. into the hole."});
   ZTOUR = [["vuoto"], ["radici"], ["scala", [966, 1505, "terra"], [966, 1840, "scarto"]], ["vene"], ["pozzo", [800, 2300, "profondo"], [HOLE.x, HOLE.y, "tempo"]], ["tempo"], ["sposa", 1], ["ritorno"]];
   document.querySelectorAll("#habdefs image[id^=mzi-]").forEach(mi => { const nm = mi.id.slice(4), b = BN(nm); if (!b) return;
     const [x0, y0, w, hh] = mi.dataset.bb.split(" ").map(Number), P = P3(x0, y0, b);
     h += `<div class="zhab" data-b="${nm}" data-hz="${nm}" style="width:${(w*S).toFixed(1)}px;height:${(hh*S).toFixed(1)}px;transform:translate3d(${P[0].toFixed(1)}px,${P[1].toFixed(1)}px,${(P[2]-3).toFixed(1)}px)"></div>`; });
   h += `<div id="zpw">${zPops()}</div>`;
-  K.forEach(k => { h += `<div class="zkg" data-zk="${k.id}">${k.h}</div>`;
+  K.forEach(k => {
     h += `<button class="zkn" data-zk="${k.id}" style="--x:${k.at[0].toFixed(1)}px;--y:${k.at[1].toFixed(1)}px;--z:${k.at[2].toFixed(1)}px"><b>${esc(k.t)}</b><small>${k.from} ↕ ${k.to}</small></button>`; });
   $("z3").innerHTML = h; ZK = K; ZL = true;
+  if (!$("zlc")){ const c = document.createElement("canvas"); c.id = "zlc"; c.setAttribute("aria-hidden", "true"); frame.insertBefore(c, stage); }
   $("z3").onclick = e => { const b = e.target.closest(".zkn"); if (!b) return; e.stopPropagation(); const k = ZK.find(q => q.id === b.dataset.zk);
     const f = zNear(); flyLink(k, !!(f && f.nm === k.to)); };
 }
@@ -4221,7 +4293,7 @@ function zFly(x, y, nm, w, dur, drz){ const b = BN(nm) || bandOf(y); orbTo(46, o
 function flyLink(k, rev, A, B, quiet){
   closeP(); A = A || (rev ? k.b : k.a); B = B || (rev ? k.a : k.b); clearTimeout(flyLink.t);
   zFly(A[0], A[1], A[2], 1900, 900); flyLink.t = setTimeout(() => zFly(B[0], B[1], B[2], 2000, k.id === "ritorno" ? 2600 : 1700, k.id === "ritorno" ? 120 : 16), 950);
-  document.querySelectorAll(".zkg").forEach(g => g.classList.toggle("hot", g.dataset.zk === k.id));
+  zHot = ZHOT[k.id] || null; zDraw();
   if (!quiet) ztoast(k.t + " · " + k.d);
 }
 // Caronte: ti porta giù per tutti i passaggi, isola dopo isola, e ti riporta su con il ritorno
@@ -4235,6 +4307,7 @@ function tourStart(){ if (tourOn) return tourStop(); tourOn = true; const b = do
 ["pointerdown", "wheel"].forEach(t => frame.addEventListener(t, () => tourStop(), {passive:true}));
 // gli elementi che si alzano dall'isola: case, manichini, la torre, la Sposa, il rullino, i momenti grandi del fiume
 function zPops(){
+  if (LITE) return "";
   const SEL = [".nd.hs", ".nd.mk", '[data-k="torre"]', '[data-k="sposa"]', ".zcan", ...["35","39","40","15","10","13"].map(n => `.nd.mom[data-k="w:${n}"]`)];
   const skip = c => (c.tagName === "text" && !c.classList.contains("hsn")) || /^(title|defs|clipPath|linearGradient|radialGradient|animate|animateMotion|animateTransform|set)$/i.test(c.tagName) || c.matches(".hit,.hsm,.lbl,.smk,.puff");
   let h = "";
