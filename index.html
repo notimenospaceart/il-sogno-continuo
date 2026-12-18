@@ -98,6 +98,7 @@ html.lite #stage[data-anim=off] .plane *,html.lite body.z3d .plane *,html.lite #
 .zkn{position:absolute;left:0;top:0;pointer-events:auto;transform:translate3d(var(--x),var(--y),var(--z)) var(--face) translate(-50%,-50%);background:rgba(16,17,26,.82);color:#f1efe8;border:1px solid #ff86c8;padding:5px 9px;font:500 12px/1.25 var(--mono);text-align:left;cursor:pointer;white-space:nowrap}
 .zkn b{display:block;font:italic 400 15px var(--serif)}.zkn small{color:#c8c6d6;font-size:10px;letter-spacing:.06em}
 .zkn:hover,.zkn:focus-visible{background:#ff86c8;color:#111;outline:none}
+html.lite .zkn{padding:3px 6px;border-width:1.5px}html.lite .zkn small{display:none}html.lite .zkn b{font-size:17px}
 #zel{display:none}
 @property --pu{syntax:'<number>';inherits:true;initial-value:0}
 #zpw{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none;--pu:0;transition:--pu 1.2s cubic-bezier(.34,1.45,.55,1)}
@@ -4335,7 +4336,7 @@ function zPops(){
 }
 function zFace(){ // le etichette dei collegamenti guardano sempre lo schermo e restano leggibili a ogni distanza
   const prz = (-orb.rz*zu).toFixed(2) + "deg"; if (zFace.p !== prz && $("zpw")){ zFace.p = prz; $("zpw").style.setProperty("--prz", prz); }
-  const k = frame.clientWidth/(vb.w*S), sc = Math.max(.6, Math.min(2.6, 1/k));
+  const k = frame.clientWidth/(vb.w*S), sc = Math.max(.6, Math.min(2.6, 1/k)) * (LITE ? .5 : 1);
   const t = `rotateZ(${(-orb.rz*zu).toFixed(2)}deg) rotateX(${(-orb.rx*zu).toFixed(2)}deg) scale(${sc.toFixed(3)})`;
   if (zFace.t === t) return; zFace.t = t; $("z3").style.setProperty("--face", t);
 }
